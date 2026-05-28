@@ -2,7 +2,7 @@
 //! `WebGpuBackend` is a stub kept behind the `webgpu` cargo feature for forward
 //! work — its `render` returns a clear error until the WebGPU bindings stabilise.
 
-use crate::camera::PerspectiveCamera;
+use crate::camera::Camera;
 use crate::material::Material;
 use crate::mesh::Mesh;
 use crate::scene::Scene;
@@ -43,7 +43,7 @@ impl Default for ShadowSettings {
 
 pub trait Backend {
     fn name(&self) -> &'static str;
-    fn resize(&mut self, w: i32, h: i32, camera: &mut PerspectiveCamera);
+    fn resize(&mut self, w: i32, h: i32, camera: &mut Camera);
     fn upload_mesh(&mut self, mesh: &Mesh) -> Result<MeshHandle, String>;
     fn upload_texture(&mut self, tex: &TextureData) -> Result<TextureHandle, String>;
     fn set_clear_color(&mut self, color: [f32; 4]);
@@ -51,7 +51,7 @@ pub trait Backend {
     fn render(
         &mut self,
         scene: &Scene,
-        camera: &PerspectiveCamera,
+        camera: &Camera,
         materials: &[Material],
     ) -> Result<(), String>;
 }

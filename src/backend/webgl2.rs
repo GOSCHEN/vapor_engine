@@ -9,7 +9,7 @@ use web_sys::{
 };
 
 use super::{Backend, MeshHandle, ShadowSettings, TextureHandle};
-use crate::camera::PerspectiveCamera;
+use crate::camera::Camera;
 use crate::material::Material;
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
@@ -254,7 +254,7 @@ impl Backend for WebGl2Backend {
         "webgl2"
     }
 
-    fn resize(&mut self, w: i32, h: i32, camera: &mut PerspectiveCamera) {
+    fn resize(&mut self, w: i32, h: i32, camera: &mut Camera) {
         self.gl.viewport(0, 0, w, h);
         camera.set_aspect(w as f32, h as f32);
     }
@@ -375,7 +375,7 @@ impl Backend for WebGl2Backend {
     fn render(
         &mut self,
         scene: &Scene,
-        camera: &PerspectiveCamera,
+        camera: &Camera,
         materials: &[Material],
     ) -> Result<(), String> {
         let batches = self.build_batches(scene, materials);

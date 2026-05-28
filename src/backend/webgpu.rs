@@ -5,7 +5,7 @@
 use web_sys::HtmlCanvasElement;
 
 use super::{Backend, MeshHandle, ShadowSettings, TextureHandle};
-use crate::camera::PerspectiveCamera;
+use crate::camera::Camera;
 use crate::material::Material;
 use crate::mesh::Mesh;
 use crate::scene::Scene;
@@ -34,7 +34,7 @@ impl Backend for WebGpuBackend {
     fn name(&self) -> &'static str {
         "webgpu"
     }
-    fn resize(&mut self, _w: i32, _h: i32, _camera: &mut PerspectiveCamera) {}
+    fn resize(&mut self, _w: i32, _h: i32, _camera: &mut Camera) {}
     fn upload_mesh(&mut self, _mesh: &Mesh) -> Result<MeshHandle, String> {
         Err("webgpu upload_mesh not implemented".into())
     }
@@ -50,7 +50,7 @@ impl Backend for WebGpuBackend {
     fn render(
         &mut self,
         _scene: &Scene,
-        _camera: &PerspectiveCamera,
+        _camera: &Camera,
         _materials: &[Material],
     ) -> Result<(), String> {
         Err("webgpu render not implemented".into())
