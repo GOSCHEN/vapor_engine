@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vapor Engine — WebGL2 demo</title>
+    <style>
+        :root { color-scheme: dark; }
+        html, body { margin: 0; padding: 0; height: 100%; background: #0c0e15; overflow: hidden; font-family: ui-sans-serif, system-ui, sans-serif; color: #d6d8e0; }
+        #canvas { display: block; width: 100vw; height: 100vh; }
+        #hud {
+            position: fixed; top: 12px; left: 14px; pointer-events: none;
+            font-size: 13px; line-height: 1.4; text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+        }
+        #hud b { color: #c89bff; }
+        #err { color: #ff7676; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="hud">
+        <b>vapor</b> · Rust → WebAssembly · WebGL2
+        <div>instancing · shadow map · pick</div>
+        <div id="hud-extra"></div>
+        <div id="err"></div>
+    </div>
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

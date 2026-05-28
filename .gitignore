@@ -1,0 +1,10 @@
+/target
+/pkg
+/examples/pkg/
+Cargo.lock
+node_modules
+.DS_Store
+*.swp
+.playwright-mcp/
+.claude/
+*.original.md
