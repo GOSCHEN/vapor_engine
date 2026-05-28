@@ -172,6 +172,34 @@ pub fn plane(size: f32) -> Mesh {
     Mesh::new(vertices, indices)
 }
 
+/// 2D quad in XY-plane facing +Z, centered at origin, side length 1. UVs in [0,1].
+pub fn quad() -> Mesh {
+    let vertices = vec![
+        Vertex {
+            position: [-0.5, -0.5, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            uv: [0.0, 1.0],
+        },
+        Vertex {
+            position: [0.5, -0.5, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            uv: [1.0, 1.0],
+        },
+        Vertex {
+            position: [0.5, 0.5, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            uv: [1.0, 0.0],
+        },
+        Vertex {
+            position: [-0.5, 0.5, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            uv: [0.0, 0.0],
+        },
+    ];
+    let indices = vec![0, 1, 2, 0, 2, 3];
+    Mesh::new(vertices, indices)
+}
+
 pub fn sphere(segments: u32) -> Mesh {
     let segs = segments.max(3);
     let rings = (segs / 2).max(2);

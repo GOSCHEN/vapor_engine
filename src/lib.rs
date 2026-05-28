@@ -2,7 +2,7 @@
 //!
 //! The public surface for JS is the [`Engine`] struct in this file. Pure-Rust
 //! users can pull modules directly (e.g. `vapor::mesh::cube`,
-//! `vapor::camera::PerspectiveCamera`).
+//! `vapor::camera::Camera`).
 
 pub mod backend;
 pub mod camera;
@@ -21,11 +21,11 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 use crate::backend::{webgl2::WebGl2Backend, Backend, ShadowSettings};
-use crate::camera::PerspectiveCamera;
+use crate::camera::Camera;
 use crate::input::{InputState, PointerKind};
 use crate::material::Material;
 use crate::math::{Quat, Vec3};
-use crate::mesh::{cube, plane, sphere, Mesh};
+use crate::mesh::{cube, plane, quad, sphere, Mesh};
 use crate::scene::Scene;
 use crate::texture::TextureData;
 use crate::transform::Transform;
@@ -46,7 +46,7 @@ pub struct Engine {
     materials: Vec<Material>,
     texture_count: usize,
     scene: Scene,
-    camera: PerspectiveCamera,
+    camera: Camera,
     input: InputState,
     time: f32,
     shadow_settings: ShadowSettings,
@@ -61,6 +61,9 @@ impl Engine {
     /// Look up `<canvas id="…">` and bind the requested backend ("webgl2" or "webgpu").
     #[wasm_bindgen(constructor)]
     pub fn new(canvas_id: &str, backend_name: Option<String>) -> Result<Engine, JsValue> {
+        #[cfg(feature = "panic-hook")]
+        console_error_panic_hook::set_once();
+
         let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
         let document = window
             .document()
@@ -93,7 +96,7 @@ impl Engine {
             materials: Vec::new(),
             texture_count: 0,
             scene: Scene::default(),
-            camera: PerspectiveCamera::default(),
+            camera: Camera::default(),
             input: InputState::default(),
             time: 0.0,
             shadow_settings: ShadowSettings::default(),
@@ -180,6 +183,11 @@ impl Engine {
         self.add_mesh(plane(size))
     }
 
+    /// 2D quad in the XY plane facing +Z, centered at origin, side length 1.
+    pub fn add_quad_mesh(&mut self) -> Result<usize, JsValue> {
+        self.add_mesh(quad())
+    }
+
     fn add_mesh(&mut self, mesh: Mesh) -> Result<usize, JsValue> {
         let handle = self.backend.upload_mesh(&mesh).map_err(js_err)?;
         self.cpu_meshes.push(mesh);
@@ -253,6 +261,34 @@ impl Engine {
         self.scene.add(mesh, material, transform)
     }
 
+    /// Shortcut for 2D rendering: place a quad at world-space `(x, y)` sized
+    /// `(w, h)` with `z=0`. Shadows are disabled on the resulting node since
+    /// they're meaningless for 2D content.
+    pub fn add_sprite(
+        &mut self,
+        mesh: usize,
+        material: usize,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    ) -> u32 {
+        let id = self.scene.add(
+            mesh,
+            material,
+            Transform {
+                translation: Vec3::new(x, y, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::new(w, h, 1.0),
+            },
+        );
+        if let Some(n) = self.scene.find_mut(id) {
+            n.cast_shadow = false;
+            n.receive_shadow = false;
+        }
+        id
+    }
+
     pub fn clear_nodes(&mut self) {
         self.scene.clear();
     }
@@ -260,6 +296,12 @@ impl Engine {
     pub fn set_node_translation(&mut self, id: u32, x: f32, y: f32, z: f32) {
         if let Some(n) = self.scene.find_mut(id) {
             n.transform.translation = Vec3::new(x, y, z);
+        }
+    }
+
+    pub fn set_node_scale(&mut self, id: u32, x: f32, y: f32, z: f32) {
+        if let Some(n) = self.scene.find_mut(id) {
+            n.transform.scale = Vec3::new(x, y, z);
         }
     }
 
@@ -348,7 +390,28 @@ impl Engine {
     }
 
     pub fn set_camera_fov(&mut self, deg: f32) {
-        self.camera.fov_deg = deg.clamp(5.0, 170.0);
+        self.camera.set_fov_deg(deg.clamp(5.0, 170.0));
+    }
+
+    /// Switch to 2D mode: orthographic projection with vertical half-height
+    /// `half_height` world units, camera fixed looking down -Z at origin.
+    /// Shadows are auto-disabled (directional shadow map is meaningless here).
+    pub fn use_2d_camera(&mut self, half_height: f32) {
+        self.camera = Camera::orthographic_2d(half_height.max(0.001));
+        self.orbit_enabled = false;
+        self.shadow_settings.enabled = false;
+        self.backend.set_shadow_settings(self.shadow_settings);
+        let w = self.canvas_w.max(1.0);
+        let h = self.canvas_h.max(1.0);
+        self.camera.set_aspect(w, h);
+    }
+
+    /// Switch to 3D mode: perspective projection with the given vertical FOV.
+    pub fn use_3d_camera(&mut self, fov_deg: f32) {
+        self.camera = Camera::perspective(fov_deg.clamp(5.0, 170.0));
+        let w = self.canvas_w.max(1.0);
+        let h = self.canvas_h.max(1.0);
+        self.camera.set_aspect(w, h);
     }
 
     pub fn enable_orbit(&mut self, enabled: bool) {
@@ -372,6 +435,33 @@ impl Engine {
     }
     pub fn key_down(&self, code: &str) -> bool {
         self.input.is_down(code)
+    }
+}
+
+// --- Accessors used by downstream crates building higher-level layers
+// (e.g. `vapor_game_engine`'s `Game` runtime). These exist because the
+// renderer state is otherwise private; expose what an outer event loop needs
+// to drive `Engine` from Rust without going through the JS bridge.
+
+impl Engine {
+    pub fn input(&self) -> &InputState {
+        &self.input
+    }
+
+    pub fn camera(&self) -> &Camera {
+        &self.camera
+    }
+
+    pub fn camera_mut(&mut self) -> &mut Camera {
+        &mut self.camera
+    }
+
+    pub fn canvas_size(&self) -> (f32, f32) {
+        (self.canvas_w, self.canvas_h)
+    }
+
+    pub fn disable_orbit(&mut self) {
+        self.orbit_enabled = false;
     }
 }
 
